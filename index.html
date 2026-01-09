@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RomaniaDrive - Gorj Blocky Edition</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        body { margin:0; padding:0; overflow:hidden; background:#000; }
+        #map { height: 100vh; }
+        #carCanvas {
+            position: absolute;
+            top: 0; left: 0;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body>
+    <div id="map"></div>
+    <canvas id="carCanvas"></canvas>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        // === Gorj Map Setup (locked 1:1) ===
+        const gorjBounds = L.latLngBounds([44.56, 22.58], [45.365, 23.9]);
+        const map = L.map('map', {
+            maxBounds: gorjBounds,
+            maxBoundsViscosity: 0.95,
+            minZoom: 11,
+            maxZoom: 18
+        }).fitBounds(gorjBounds);
+
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '© OpenStreetMap'
+        }).addTo(map);
+
+        // Spawn marker for Târgu Jiu
+        L.marker([45.04, 23.27]).addTo(map).bindPopup('Târgu Jiu 🏠');
+
+        // === Blocky Car on Canvas ===
+        const canvas = document.getElementById('carCanvas');
+        const ctx = canvas.getContext('2d');
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+
+        // Car state (blocky style!)
+        let car = {
+            x: canvas.width / 2,     // screen center start
+            y: canvas.height / 2,
+            angle: -Math.PI / 2,     // facing up
+            speed: 0,
+            maxSpeed: 6,
+            accel: 0.3,
+            turnSpeed: 0.05,
+            size: 40                 // blocky size
+        };
+
+        const keys = {};
+        window.addEventListener('keydown', e => keys[e.key.toLowerCase()] = true);
+        window.addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);
+
+        function updateCar() {
+            if (keys['arrowup'] || keys['w']) car.speed = Math.min(car.speed + car.accel, car.maxSpeed);
+            if (keys['arrowdown'] || keys['s']) car.speed *= 0.92; // brake/slow
+            if (keys['arrowleft'] || keys['a']) car.angle -= car.turnSpeed;
+            if (keys['arrowright'] || keys['d']) car.angle += car.turnSpeed;
+
+            car.speed *= 0.98; // natural friction
+
+            car.x += Math.cos(car.angle) * car.speed;
+            car.y += Math.sin(car.angle) * car.speed;
+
+            // Simple screen wrap for testing (remove later)
+            if (car.x > canvas.width) car.x = 0;
+            if (car.x < 0) car.x = canvas.width;
+            if (car.y > canvas.height) car.y = 0;
+            if (car.y < 0) car.y = canvas.height;
+        }
+
+        function drawCar() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            ctx.save();
+            ctx.translate(car.x, car.y);
+            ctx.rotate(car.angle + Math.PI / 2); // adjust for rect facing
+
+            // Blocky car body (blue rectangle)
+            ctx.fillStyle = '#00aaff';
+            ctx.fillRect(-car.size/4, -car.size/1.5, car.size/2, car.size * 1.5);
+
+            // Simple blocky wheels (black squares)
+            ctx.fillStyle = '#000';
+            const wheelSize = car.size / 5;
+            ctx.fillRect(-car.size/3, -car.size/1.8, wheelSize, wheelSize);
+            ctx.fillRect(car.size/3 - wheelSize, -car.size/1.8, wheelSize, wheelSize);
+            ctx.fillRect(-car.size/3, car.size/1.8 - wheelSize, wheelSize, wheelSize);
+            ctx.fillRect(car.size/3 - wheelSize, car.size/1.8 - wheelSize, wheelSize, wheelSize);
+
+            ctx.restore();
+        }
+
+        function animate() {
+            updateCar();
+            drawCar();
+            requestAnimationFrame(animate);
+        }
+
+        // Start animation
+        animate();
+
+        // Resize handler
+        window.addEventListener('resize', () => {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        });
+    </script>
+</body>
+</html>
